@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>📨 زاجل — P2P Chat (محسّن)</title>
+  <style>
+    /* ---------- Root & Theme ---------- */
+    :root{
+      --bg:#0f1724; --card:#071026; --muted:#9aa4b2; --accent:#7c3aed; --accent-2:#06b6d4; --glass:rgba(255,255,255,0.03);
+      --radius:14px; --radius-sm:10px; --shadow:0 10px 30px rgba(2,6,23,0.6);
+      font-family: Inter, system-ui, 'Segoe UI', Tahoma, sans-serif; color-scheme: dark;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071027 0%, #071026 30%, #08122a 100%);}
+    *{box-sizing:border-box}
+
+    /* ---------- Layout ---------- */
+    .app{display:grid;grid-template-columns:360px 1fr;gap:18px;padding:22px;min-height:100vh}
+    @media(max-width:900px){.app{grid-template-columns:1fr;grid-auto-rows:auto;padding:12px}}
+
+    /* ---------- Sidebar ---------- */
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+    h3{margin:0 0 8px 0;color:#e6eef8}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,textarea,button{font-family:inherit}
+    input,textarea,select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#e6eef8}
+    .row{display:flex;gap:8px}
+    .btn{background:linear-gradient(90deg,var(--accent),#6d28d9);border:none;color:white;padding:8px 12px;border-radius:10px;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* ---------- Header / Info ---------- */
+    header{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-radius:12px;margin-bottom:12px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+
+    /* ---------- Chat area ---------- */
+    .stage{display:flex;flex-direction:column;gap:12px}
+    .status{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:var(--radius);padding:12px;box-shadow:0 8px 24px rgba(2,6,23,0.5)}
+
+    .chat-window{display:flex;flex-direction:column;height:66vh;min-height:360px;max-height:calc(100vh - 200px);overflow:hidden}
+    @media(max-width:900px){.chat-window{height:60vh}}
+    .messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+
+    /* ---------- Messages ---------- */
+    .bubble{max-width:75%;padding:12px 14px;border-radius:14px;position:relative;word-wrap:break-word;box-shadow:0 6px 18px rgba(2,6,23,0.45)}
+    .meta{font-size:12px;color:var(--muted);margin-bottom:8px}
+    .me{align-self:flex-end;background:linear-gradient(90deg,#4c51bf,#7c3aed);color:white;border-bottom-right-radius:6px}
+    .other{align-self:flex-start;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));color:#e6eef8;border-bottom-left-radius:6px}
+    .ts{display:block;font-size:11px;color:var(--muted);margin-top:6px}
+
+    /* delete button */
+    .bubble .del{position:absolute;left:-10px;top:-10px;background:#ef4444;border-radius:50%;width:26px;height:26px;border:none;color:white;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .12s}
+    .bubble:hover .del{opacity:1}
+
+    /* send area */
+    .composer{display:flex;gap:8px;padding-top:8px}
+    .composer input{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+
+    /* participants */
+    .participants{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .participant{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px}
+    .avatar{width:36px;height:36px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+
+    /* animations */
+    .fade-in{animation:fadeIn .28s ease}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+    /* utilities */
+    .small{font-size:12px;color:var(--muted)}
+    .flex{display:flex;align-items:center;gap:8px}
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- SIDEBAR -->
+    <div class="panel">
+      <header class="flex">
+        <div class="brand">
+          <div class="logo">ز</div>
+          <div>
+            <div style="font-weight:700;color:#e6eef8">زاجل — دردشة P2P</div>
+            <div class="small">نسخة محسّنة — HTML/CSS/JS فقط</div>
+          </div>
+        </div>
+      </header>
+
+      <section style="margin-top:8px">
+        <h3>حسابك</h3>
+        <label>الاسم</label>
+        <input id="localName" placeholder="مثال: أحمد" />
+        <label style="margin-top:8px">المعرف (ID)</label>
+        <input id="localId" readonly />
+        <div class="row" style="margin-top:10px">
+          <button id="newId" class="btn-ghost">معرف جديد</button>
+          <button id="copyMyId" class="btn">نسخ المعرف</button>
+        </div>
+      </section>
+
+      <section style="margin-top:14px">
+        <h3>الغرفة & إشارات</h3>
+        <label>اسم الغرفة</label>
+        <input id="roomName" placeholder="مثلاً: أصدقاء" />
+        <div class="row" style="margin-top:8px">
+          <button id="createRoom" class="btn">إنشاء</button>
+          <button id="joinRoom" class="btn-ghost">انضمام</button>
+        </div>
+
+        <label style="margin-top:10px">إنشاء عرض (Offer)</label>
+        <div class="row">
+          <button id="createOffer" class="btn">إنشاء عرض</button>
+          <button id="copySignal" class="btn-ghost">نسخ</button>
+        </div>
+        <textarea id="signalOut" rows="3" readonly style="margin-top:8px"></textarea>
+        <label style="margin-top:8px">ألصق إشارة</label>
+        <textarea id="signalIn" rows="3"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="process" class="btn">معالجة</button>
+          <button id="clear" class="btn-ghost">مسح</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <label>تدمير ذاتي (ثانية)</label>
+          <select id="timerSelect">
+            <option value="0">معطل</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="30">30</option>
+            <option value="60">60</option>
+          </select>
+          <div style="margin-top:8px" class="row">
+            <button id="toggleAuto" class="btn-ghost">إيقاف/تشغيل التدمير</button>
+            <button id="toggleEncrypt" class="btn">تشفير E2E (ECDH)</button>
+          </div>
+          <div class="small" style="margin-top:8px">عند التفعيل، يتبادل التطبيق مفاتيح ECDH ضمن إشارات العرض/الجواب لتشفير الرسائل بمستوى رسالة (AES-GCM).</div>
+        </div>
+      </section>
+
+      <section style="margin-top:14px">
+        <h3>المشاركون</h3>
+        <div id="participants" class="participants"></div>
+      </section>
+
+    </div>
+
+    <!-- MAIN STAGE -->
+    <div class="stage">
+      <div class="status card">
+        <div class="small">الحالة: <strong id="status">جاهز</strong></div>
+        <div class="small">غرفة: <span id="roomInfo">--</span></div>
+      </div>
+
+      <div class="card chat-window">
+        <div id="messages" class="messages"></div>
+
+        <div style="padding:12px;border-top:1px solid rgba(255,255,255,0.02)">
+          <div class="composer">
+            <input id="message" placeholder="اكتب رسالة... (اضغط Enter للإرسال)" />
+            <button id="send" class="btn">إرسال</button>
+            <button id="attach" class="btn-ghost">📎</button>
+          </div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+            <div class="small">الرسائل: <span id="roomCount">0</span></div>
+            <div id="typing" class="small muted"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;color:var(--muted);font-size:13px">© 2025 زاجل — نسخة محسّنة تعليمية</div>
+    </div>
+
+  </div>
+
+<script>
+// ---------------- Utilities ----------------
+const $ = id => document.getElementById(id);
+const rand = () => Math.random().toString(36).slice(2,9);
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const ub64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// -------------- State ----------------
+let ROOM = null;
+let pcs = {}; // local pc objects keyed by offerId
+let participants = {};
+let msgTimers = {};
+let autoDestroy = true;
+let encryptEnabled = true; // app-level toggle
+
+// ECDH per-connection keys stored: offerId -> {localPair, remotePubRaw, aesKey}
+const ecdh = {};
+
+// STUN
+const stun = {iceServers:[{urls:['stun:stun.l.google.com:19302']}] };
+
+// UI refs
+const localName = $('localName');
+const localId = $('localId');
+const newId = $('newId');
+const copyMyId = $('copyMyId');
+const createOffer = $('createOffer');
+const copySignal = $('copySignal');
+const signalOut = $('signalOut');
+const signalIn = $('signalIn');
+const processBtn = $('process');
+const clearBtn = $('clear');
+const createRoomBtn = $('createRoom');
+const joinRoomBtn = $('joinRoom');
+const participantsEl = $('participants');
+const messagesEl = $('messages');
+const sendBtn = $('send');
+const messageInput = $('message');
+const statusEl = $('status');
+const roomInfo = $('roomInfo');
+const roomCount = $('roomCount');
+const timerSelect = $('timerSelect');
+const toggleAuto = $('toggleAuto');
+const toggleEncrypt = $('toggleEncrypt');
+const typingEl = $('typing');
+
+// ---------------- Persistence ----------------
+localId.value = localStorage.getItem('zajel-id') || rand();
+localName.value = localStorage.getItem('zajel-name') || ('مستخدم-' + localId.value.slice(0,3));
+localStorage.setItem('zajel-id', localId.value);
+localStorage.setItem('zajel-name', localName.value);
+
+localName.addEventListener('change', ()=> localStorage.setItem('zajel-name', localName.value));
+
+newId.onclick = ()=>{ localId.value = rand(); localName.value = 'مستخدم-'+localId.value.slice(0,3); localStorage.setItem('zajel-id', localId.value); localStorage.setItem('zajel-name', localName.value); };
+copyMyId.onclick = ()=> navigator.clipboard.writeText(localId.value).then(()=> alert('تم نسخ المعرف'));
+
+// -------------- Helpers UI ----------------
+function refreshParticipants(){
+  participantsEl.innerHTML = '';
+  Object.keys(participants).slice(0,10).forEach(id=>{
+    const p = participants[id];
+    const div = document.createElement('div'); div.className='participant fade-in';
+    div.innerHTML = `<div class='avatar'>${(p.name||id).slice(0,1)}</div><div style='flex:1'><div style='font-weight:700'>${p.name||id}</div><div class='small'>${id}</div></div>`;
+    participantsEl.appendChild(div);
+  });
+  roomCount.textContent = Math.min(10, Object.keys(participants).length);
+  roomInfo.textContent = ROOM || '--';
+}
+
+function appendMessage({id, name, text, me, ts, encrypted=false}){
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble ' + (me? 'me':'other') + ' fade-in';
+  wrap.dataset.msgid = id;
+  const meta = document.createElement('div'); meta.className='meta'; meta.textContent = name || (me? 'أنا' : 'مجهول');
+  const body = document.createElement('div'); body.textContent = text;
+  const tsEl = document.createElement('span'); tsEl.className='ts'; tsEl.textContent = new Date(ts||Date.now()).toLocaleString('ar-EG');
+  const del = document.createElement('button'); del.className='del'; del.textContent='✖'; del.onclick = ()=> requestDeleteMessage(id, true);
+  wrap.appendChild(meta); wrap.appendChild(body); wrap.appendChild(tsEl); wrap.appendChild(del);
+  messagesEl.appendChild(wrap); messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function appendSystem(text){ const d = document.createElement('div'); d.className='bubble other fade-in'; d.style.opacity = 0.9; d.style.alignSelf='center'; d.style.maxWidth='60%'; d.textContent = text; messagesEl.appendChild(d); messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+// ---------- Auto-delete ---------
+function scheduleAutoDelete(msgid, seconds, notify=true){ if(!autoDestroy || !seconds) return; if(msgTimers[msgid]) clearTimeout(msgTimers[msgid]); msgTimers[msgid] = setTimeout(()=>{ deleteMessage(msgid, notify); }, seconds*1000); }
+function clearAutoTimer(msgid){ if(msgTimers[msgid]){ clearTimeout(msgTimers[msgid]); delete msgTimers[msgid]; } }
+
+function deleteMessage(msgid, notify=true){ const el = messagesEl.querySelector(`[data-msgid='${msgid}']`); if(el) el.remove(); clearAutoTimer(msgid); if(notify) broadcast({type:'delete_message', msgid}); }
+function requestDeleteMessage(msgid, send=true){ deleteMessage(msgid, send); }
+
+// ---------- WebRTC & Signaling (manual copy/paste) ----------
+async function createPC(offerId, isOffer){
+  const pc = new RTCPeerConnection(stun);
+  pcs[offerId] = { pc, dc:null, remoteId:null, remoteName:null, offerId };
+
+  pc.onconnectionstatechange = ()=>{
+    const st = pc.connectionState;
+    if(st==='connected'){ appendSystem(`✅ اتصال مع ${pcs[offerId].remoteName||pcs[offerId].remoteId||offerId}`); }
+    if(st==='disconnected' || st==='failed' || st==='closed'){ appendSystem(`⚠️ انقطع الاتصال ${pcs[offerId].remoteName||pcs[offerId].remoteId||offerId}`); removeParticipant(pcs[offerId].remoteId); }
+  };
+
+  pc.ondatachannel = e => setupDC(offerId, e.channel);
+  if(isOffer){ setupDC(offerId, pc.createDataChannel('chat')); }
+
+  return pc;
+}
+
+function setupDC(offerId, dc){
+  pcs[offerId].dc = dc;
+  dc.onopen = ()=>{ appendSystem(`🔗 قناة مفتوحة`); sendJoinAnnounce(offerId); };
+  dc.onmessage = async (e)=>{
+    try{ const obj = JSON.parse(e.data); await handleMessage(obj, offerId); }catch(err){ console.warn('bad msg', err); }
+  };
+  dc.onclose = ()=> appendSystem('⚠️ أغلقت القناة');
+}
+
+function broadcast(obj){ Object.values(pcs).forEach(p=>{ if(p.dc && p.dc.readyState==='open'){ try{ p.dc.send(JSON.stringify(obj)); }catch(e){} } }); }
+
+// ---------- ECDH helpers: generate, export, derive AES-GCM key ----------
+async function genECDHPair(){
+  return await window.crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveKey']);
+}
+
+async function exportPubRaw(key){ const raw = await window.crypto.subtle.exportKey('raw', key); return b64(raw); }
+async function importPubRaw(b64raw){ const raw = ub64(b64raw); return await window.crypto.subtle.importKey('raw', raw.buffer, {name:'ECDH', namedCurve:'P-256'}, true, []); }
+
+async function deriveAESKey(privKey, peerPubKey){
+  return await window.crypto.subtle.deriveKey({name:'ECDH', public: peerPubKey}, privKey, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+
+async function encryptWithKey(aesKey, plaintext){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder().encode(plaintext);
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, aesKey, enc);
+  return {iv:b64(iv.buffer), ct:b64(ct)};
+}
+async function decryptWithKey(aesKey, iv_b64, ct_b64){
+  try{
+    const iv = ub64(iv_b64);
+    const ct = ub64(ct_b64);
+    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:iv}, aesKey, ct);
+    return new TextDecoder().decode(pt);
+  }catch(e){ console.warn('decrypt failed', e); return null; }
+}
+
+// ---------- Handle incoming messages on DC ----------
+async function handleMessage(obj, offerId){
+  if(obj.type === 'message'){
+    // plaintext compatibility
+    participants[obj.from] = { name: obj.name };
+    refreshParticipants();
+    appendMessage({ id: obj.id, name: obj.name, text: obj.text, me:false, ts: obj.ts });
+    const dur = parseInt(timerSelect.value,10); if(dur>0) scheduleAutoDelete(obj.id, dur, false);
+  } else if(obj.type === 'enc_message'){
+    // encrypted payload -> try to decrypt with derived key
+    const entry = ecdh[offerId];
+    if(entry && entry.aesKey){
+      const pt = await decryptWithKey(entry.aesKey, obj.iv, obj.ct);
+      if(pt!==null){ participants[obj.from] = { name: obj.name }; refreshParticipants(); appendMessage({ id: obj.id, name: obj.name, text: pt, me:false, ts: obj.ts, encrypted:true }); const dur = parseInt(timerSelect.value,10); if(dur>0) scheduleAutoDelete(obj.id, dur, false); }
+    } else {
+      console.warn('No AES key for', offerId);
+    }
+  } else if(obj.type === 'delete_message'){
+    deleteMessage(obj.msgid, false);
+  } else if(obj.type === 'join_announce'){
+    participants[obj.from] = { name: obj.name }; refreshParticipants(); appendSystem(`👋 ${obj.name} انضم`);
+  } else if(obj.type === 'typing'){
+    typingEl.textContent = obj.name + ' يكتب...'; setTimeout(()=> typingEl.textContent = '', 1600);
+  }
+}
+
+// ---------- Offer creation (includes exporting our ECDH pubkey if encryption on) ----------
+createOffer.onclick = async ()=>{
+  const offerId = rand();
+  const pc = await createPC(offerId, true);
+
+  // prepare ECDH pair for this connection
+  let pubB64 = null;
+  if(encryptEnabled){
+    const pair = await genECDHPair();
+    ecdh[offerId] = { localPair: pair, remotePubRaw: null, aesKey: null };
+    pubB64 = await exportPubRaw(pair.publicKey);
+  }
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitIceComplete(pc);
+  // output combined signal: offer + publicKey
+  const payload = { type:'offer', id: offerId, from: localId.value, name: localName.value, room: ROOM, sdp: pc.localDescription.sdp, ecdh_pub: pubB64 };
+  signalOut.value = JSON.stringify(payload);
+  statusEl.textContent = 'أنشأت عرض — شارك الإخراج مع زميل';
+};
+
+async function waitIceComplete(pc){ return new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); pc.onicegatheringstatechange = ()=>{ if(pc.iceGatheringState==='complete') res(); }; setTimeout(res,2500); }); }
+
+// ---------- Process pasted signal (offer or answer) ----------
+processBtn.onclick = async ()=>{
+  let obj; try{ obj = JSON.parse(signalIn.value); }catch(e){ return alert('JSON غير صالح'); }
+
+  if(obj.type === 'offer'){
+    // room mismatch check
+    if(ROOM && obj.room && ROOM !== obj.room){ if(!confirm('الغرفة مختلفة ('+obj.room+'). هل تريد الانضمام؟')) return; ROOM = obj.room; }
+    // limit
+    if(Object.keys(participants).length >= 10) return alert('الغرفة ممتلئة');
+
+    const pc = await createPC(obj.id, false);
+    pcs[obj.id].remoteId = obj.from; pcs[obj.id].remoteName = obj.name;
+    participants[obj.from] = { name: obj.name }; refreshParticipants(); appendSystem(`${obj.name} طلب الاتصال`);
+
+    // handle ECDH: import remote pub and derive key
+    if(encryptEnabled && obj.ecdh_pub){
+      // create local pair for this answer
+      const pair = await genECDHPair();
+      ecdh[obj.id] = { localPair: pair, remotePubRaw: obj.ecdh_pub, aesKey: null };
+      const remote = await importPubRaw(obj.ecdh_pub);
+      const aesKey = await deriveAESKey(pair.privateKey, remote);
+      ecdh[obj.id].aesKey = aesKey;
+    }
+
+    await pc.setRemoteDescription({type:'offer', sdp: obj.sdp});
+    const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); await waitIceComplete(pc);
+
+    // export our pub if we have
+    let pubB64 = null; if(encryptEnabled && ecdh[obj.id] && ecdh[obj.id].localPair){ pubB64 = await exportPubRaw(ecdh[obj.id].localPair.publicKey); }
+
+    signalOut.value = JSON.stringify({ type:'answer', id: obj.id, from: localId.value, name: localName.value, sdp: pc.localDescription.sdp, ecdh_pub: pubB64 });
+    statusEl.textContent = 'تم إنشاء جواب — أرسله للمتصل';
+
+  } else if(obj.type === 'answer'){
+    const pcEntry = pcs[obj.id]; if(!pcEntry) return alert('لا توجد جلسة مطابقة');
+    pcEntry.remoteId = obj.from; pcEntry.remoteName = obj.name; participants[obj.from] = { name: obj.name }; refreshParticipants();
+
+    // if offerer, and encryption enabled & answer includes remote pub -> import & derive
+    if(encryptEnabled && obj.ecdh_pub){
+      const entry = ecdh[obj.id];
+      if(entry && entry.localPair){
+        const remote = await importPubRaw(obj.ecdh_pub);
+        const aesKey = await deriveAESKey(entry.localPair.privateKey, remote);
+        entry.aesKey = aesKey;
+      }
+    }
+
+    await pcEntry.pc.setRemoteDescription({type:'answer', sdp: obj.sdp});
+    statusEl.textContent = 'تم الاتصال';
+  }
+};
+
+clearBtn.onclick = ()=>{ signalIn.value=''; signalOut.value=''; };
+copySignal.onclick = ()=> navigator.clipboard.writeText(signalOut.value).then(()=>{ copySignal.textContent='✅ تم النسخ'; setTimeout(()=>copySignal.textContent='نسخ',1300); });
+
+// ---------- Send message (encrypt if possible) ----------
+sendBtn.onclick = async ()=>{ const text = messageInput.value.trim(); if(!text) return; const id = rand(); const ts = Date.now();
+  appendMessage({id, name: localName.value, text, me:true, ts});
+  const dur = parseInt(timerSelect.value,10); if(dur>0) scheduleAutoDelete(id, dur, true);
+
+  // for each connection, send encrypted if we have aesKey, else plaintext
+  for(const k of Object.keys(pcs)){
+    const p = pcs[k]; if(!p.dc || p.dc.readyState!=='open') continue;
+    const entry = ecdh[k];
+    if(encryptEnabled && entry && entry.aesKey){
+      const enc = await encryptWithKey(entry.aesKey, text);
+      p.dc.send(JSON.stringify({ type:'enc_message', id, name: localName.value, from: localId.value, iv: enc.iv, ct: enc.ct, ts }));
+    } else {
+      p.dc.send(JSON.stringify({ type:'message', id, name: localName.value, text, from: localId.value, ts }));
+    }
+  }
+  messageInput.value=''; messageInput.focus();
+};
+messageInput.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); sendBtn.click(); } else { // typing notify
+  broadcast({type:'typing', name: localName.value}); }});
+
+// ---------- Join/Create Room simple UI ----------
+createRoomBtn.onclick = ()=>{ const r = $('roomName').value.trim(); if(!r) return alert('أدخل اسم الغرفة'); ROOM = r; participants[localId.value] = { name: localName.value }; refreshParticipants(); appendSystem(`🏠 أنشأت الغرفة ${r}`); };
+joinRoomBtn.onclick = ()=>{ const r = $('roomName').value.trim(); if(!r) return alert('أدخل اسم الغرفة'); ROOM = r; participants[localId.value] = { name: localName.value }; refreshParticipants(); appendSystem(`🏠 انضممت للغرفة ${r}`); };
+
+// ---------- Announce join when DC opens ----------
+function sendJoinAnnounce(offerId){ const p = pcs[offerId]; if(p && p.dc && p.dc.readyState==='open'){ p.dc.send(JSON.stringify({type:'join_announce', from: localId.value, name: localName.value, room: ROOM})); } }
+setInterval(()=>{ if(ROOM) broadcast({ type:'join_announce', from: localId.value, name: localName.value, room: ROOM }); }, 5000);
+
+// ---------- Utility remove participant ----------
+function removeParticipant(id){ if(!id) return; delete participants[id]; refreshParticipants(); }
+
+// ---------- toggle behaviors ----------
+toggleAuto.onclick = ()=>{ autoDestroy = !autoDestroy; toggleAuto.textContent = autoDestroy? 'إيقاف/تشغيل التدمير' : 'التدمير متوقف'; };
+toggleEncrypt.onclick = ()=>{ encryptEnabled = !encryptEnabled; toggleEncrypt.textContent = encryptEnabled? 'تشفير E2E (مفعل)' : 'تشفير E2E (معطل)'; };
+
+// ---------- Initialize small friendly tips ----------
+appendSystem('مرحبًا! استخدم "إنشاء عرض" ثم شارك الإخراج مع زميل. عند تفعيل التشفير، يتم تبادل مفاتيح ECDH ضمن الإشارة.');
+
+</script>
+</body>
+</html>
